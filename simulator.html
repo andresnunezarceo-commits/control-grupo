@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Control del Grupo — Tocadas, Reparto y Finanzas</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --blue: #1a73e8;
+      --green: #0f9d58;
+      --red: #d93025;
+      --amber: #d97706;
+      --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 18px;
+    }
+    .app { max-width: 1050px; margin: 0 auto; display: grid; gap: 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.05);
+    }
+    .header-top {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    h1 { margin: 0; font-size: 22px; }
+    h2 { margin: 0 0 12px; font-size: 16px; color: var(--blue); }
+    .sub { color: var(--muted); font-size: 13px; margin: 4px 0 0; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      border: 1px solid var(--border); background: #fff; color: var(--text);
+      padding: 7px 11px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: bold;
+    }
+    button.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+    button.success { background: var(--green); color: #fff; border-color: var(--green); }
+    button.warn { background: #fffbeb; color: var(--amber); border-color: #fde68a; }
+    button.danger { background: #fff5f5; color: var(--red); border-color: #fecaca; }
+    .alerts { display: grid; gap: 8px; margin-top: 12px; }
+    .alert {
+      padding: 10px 12px; border-radius: 8px; font-size: 13px; border: 1px solid;
+    }
+    .alert-warn { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
+    .alert-danger { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
+    .kpis {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; margin-top: 12px;
+    }
+    .kpi { background: #f9fafb; border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .kpi .label { font-size: 12px; color: var(--muted); }
+    .kpi .val { font-size: 22px; font-weight: bold; margin-top: 4px; }
+    .kpi .meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; }
+    label { display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #374151; }
+    input, select {
+      width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px;
+    }
+    .table-wrap { overflow-x: auto; margin-top: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: left; vertical-align: middle; }
+    th { background: #f8fafc; color: #334155; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: bold; }
+    .b-agendada { background: #e0f2fe; color: #0369a1; }
+    .b-cobrada { background: #dcfce7; color: #15803d; }
+    .b-cancelada { background: #fee2e2; color: #b91c1c; }
+    .controls-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 8px; }
+    .reparto-box {
+      background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 10px; padding: 12px; margin-top: 10px;
+      display: flex; flex-wrap: wrap; gap: 16px; align-items: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <div class="header-top">
+        <div>
+          <h1>Control del Grupo — Tocadas, Reparto y Finanzas</h1>
+          <p class="sub">Edición completa, alertas, reparto por integrante y exportación a Excel (CSV).</p>
+        </div>
+        <div class="toolbar">
+          <button onclick="exportarCSV()">Exportar CSV (Excel)</button>
+          <button onclick="exportarJSON()">Exportar respaldo JSON</button>
+          <button onclick="document.getElementById('fileImport').click()">Importar / Fusionar JSON</button>
+          <input type="file" id="fileImport" accept=".json" style="display:none" onchange="importarJSON(event)">
+        </div>
+      </div>
+
+      <div id="alertasBox" class="alerts"></div>
+
+      <div class="controls-row" style="margin-top:12px;">
+        <div style="min-width:180px;">
+          <label for="fechaRef">Fecha de referencia</label>
+          <input type="date" id="fechaRef" onchange="renderTodo()">
+        </div>
+        <div style="min-width:160px;">
+          <label for="numIntegrantes">Integrantes (para reparto)</label>
+          <input type="number" id="numIntegrantes" min="1" step="1" value="5" onchange="guardarConfig(); renderTodo()">
+        </div>
+        <div style="min-width:160px;">
+          <label for="pctFondo">% Fondo del grupo</label>
+          <input type="number" id="pctFondo" min="0" max="100" step="1" value="10" onchange="guardarConfig(); renderTodo()">
+        </div>
+      </div>
+
+      <div class="kpis" id="kpis"></div>
+      <div class="reparto-box" id="repartoBox"></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2 id="tituloFormTocada">Agendar tocada</h2>
+        <form id="formTocada" onsubmit="guardarTocada(event)">
+          <input type="hidden" id="tEditId">
+          <div class="form-grid">
+            <div><label for="tFecha">Fecha</label><input type="date" id="tFecha" required></div>
+            <div><label for="tHora">Hora</label><input type="time" id="tHora" value="21:00"></div>
+            <div><label for="tLugar">Lugar / Cliente</label><input type="text" id="tLugar" placeholder="Ej. Salón Las Palmas" required></div>
+            <div><label for="tMonto">Acordado ($)</label><input type="number" id="tMonto" min="0" step="any" placeholder="0" required></div>
+            <div><label for="tAnticipo">Anticipo ($)</label><input type="number" id="tAnticipo" min="0" step="any" placeholder="0"></div>
+            <div><label for="tGasto">Gastos est. ($)</label><input type="number" id="tGasto" min="0" step="any" placeholder="0"></div>
+            <div>
+              <label for="tEstado">Estado</label>
+              <select id="tEstado">
+                <option value="Agendada">Agendada</option>
+                <option value="Cobrada">Cobrada</option>
+                <option value="Cancelada">Cancelada</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-top:12px; display:flex; gap:8px;">
+            <button type="submit" class="primary" id="btnGuardarTocada">Guardar tocada</button>
+            <button type="button" id="btnCancelarTocada" style="display:none;" onclick="cancelarEdicionTocada()">Cancelar</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2 id="tituloFormMov">Registrar ingreso, gasto o pérdida</h2>
+        <form id="formMov" onsubmit="guardarMovimiento(event)">
+          <input type="hidden" id="mEditId">
+          <div class="form-grid">
+            <div><label for="mFecha">Fecha</label><input type="date" id="mFecha" required></div>
+            <div>
+              <label for="mTipo">Tipo</label>
+              <select id="mTipo">
+                <option value="ingreso">Ingreso (ganado)</option>
+                <option value="gasto">Gasto / pérdida</option>
+              </select>
+            </div>
+            <div>
+              <label for="mCategoria">Categoría</label>
+              <select id="mCategoria">
+                <option value="Tocada">Tocada</option>
+                <option value="Gasolina / casetas">Gasolina / casetas</option>
+                <option value="Audio / ingeniero">Audio / ingeniero</option>
+                <option value="Mantenimiento">Mantenimiento</option>
+                <option value="Pago a músicos">Pago a músicos</option>
+                <option value="Ensayo / promo">Ensayo / promo</option>
+                <option value="Pérdida / cancelación">Pérdida / cancelación</option>
+              </select>
+            </div>
+            <div><label for="mMonto">Monto exacto ($)</label><input type="number" id="mMonto" min="0" step="any" placeholder="Ej. 4855" required></div>
+            <div style="grid-column: 1 / -1;"><label for="mNota">Nota</label><input type="text" id="mNota" placeholder="Ej. Casetas o liquidación"></div>
+          </div>
+          <div style="margin-top:12px; display:flex; gap:8px;">
+            <button type="submit" class="success" id="btnGuardarMov">Agregar movimiento</button>
+            <button type="button" id="btnCancelarMov" style="display:none;" onclick="cancelarEdicionMov()">Cancelar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Agenda de tocadas (con saldo pendiente)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha / Hora</th>
+              <th>Lugar / Cliente</th>
+              <th>Acordado</th>
+              <th>Anticipo</th>
+              <th>Saldo pend.</th>
+              <th>Gasto est.</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="tablaTocadas"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="header-top">
+        <h2>Historial de ingresos, gastos y pérdidas</h2>
+        <div class="controls-row" style="margin:0;">
+          <div>
+            <label for="fMes">Filtrar mes</label>
+            <input type="month" id="fMes" onchange="renderMovimientos()">
+          </div>
+          <div>
+            <label for="fTipo">Tipo</label>
+            <select id="fTipo" onchange="renderMovimientos()">
+              <option value="">Todos</option>
+              <option value="ingreso">Solo ingresos</option>
+              <option value="gasto">Solo gastos/pérdidas</option>
+            </select>
+          </div>
+          <div>
+            <label for="fCat">Categoría</label>
+            <select id="fCat" onchange="renderMovimientos()">
+              <option value="">Todas</option>
+              <option value="Tocada">Tocada</option>
+              <option value="Gasolina / casetas">Gasolina / casetas</option>
+              <option value="Audio / ingeniero">Audio / ingeniero</option>
+              <option value="Mantenimiento">Mantenimiento</option>
+              <option value="Pago a músicos">Pago a músicos</option>
+              <option value="Ensayo / promo">Ensayo / promo</option>
+              <option value="Pérdida / cancelación">Pérdida / cancelación</option>
+            </select>
+          </div>
+          <button onclick="document.getElementById('fMes').value='';document.getElementById('fTipo').value='';document.getElementById('fCat').value='';renderMovimientos();">Limpiar filtros</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Tipo</th>
+              <th>Categoría</th>
+              <th>Nota</th>
+              <th>Monto</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="tablaMovs"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'grupo_agenda_finanzas_v2';
+    const hoyISO = () => new Date().toISOString().slice(0, 10);
+
+    let estadoApp = {
+      tocadas: [],
+      movimientos: [],
+      config: { integrantes: 5, pctFondo: 10 }
+    };
+
+    function formatoDinero(n) {
+      return '$' + Number(n || 0).toLocaleString('es-MX', { maximumFractionDigits: 2 });
+    }
+
+    function cargarEstado() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('grupo_agenda_finanzas_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          estadoApp.tocadas = Array.isArray(parsed.tocadas) ? parsed.tocadas : [];
+          estadoApp.movimientos = Array.isArray(parsed.movimientos) ? parsed.movimientos : [];
+          if (parsed.config) estadoApp.config = { ...estadoApp.config, ...parsed.config };
+        }
+      } catch (e) {}
+      document.getElementById('numIntegrantes').value = estadoApp.config.integrantes;
+      document.getElementById('pctFondo').value = estadoApp.config.pctFondo;
+    }
+
+    function guardarConfig() {
+      estadoApp.config.integrantes = Math.max(1, Number(document.getElementById('numIntegrantes').value) || 1);
+      estadoApp.config.pctFondo = Math.min(100, Math.max(0, Number(document.getElementById('pctFondo').value) || 0));
+      guardarEstado();
+    }
+
+    function guardarEstado() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(estadoApp)); } catch (e) {}
+    }
+
+    function parseFechaLocal(iso) {
+      const [y, m, d] = iso.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function inicioSemana(date) {
+      const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      const dia = (d.getDay() + 6) % 7;
+      d.setDate(d.getDate() - dia);
+      return d;
+    }
+
+    function resumenPeriodo(filtroFn) {
+      let ingresos = 0, gastos = 0;
+      estadoApp.movimientos.forEach(m => {
+        if (!m.fecha) return;
+        if (filtroFn(parseFechaLocal(m.fecha), m.fecha)) {
+          if (m.tipo === 'ingreso') ingresos += Number(m.monto) || 0;
+          else gastos += Number(m.monto) || 0;
+        }
+      });
+      return { ingresos, gastos, neto: ingresos - gastos };
+    }
+
+    function renderAlertas() {
+      const hoy = parseFechaLocal(hoyISO());
+      const proximas = [];
+      const atrasadas = [];
+
+      estadoApp.tocadas.forEach(t => {
+        if (t.estado !== 'Agendada' || !t.fecha) return;
+        const dt = parseFechaLocal(t.fecha);
+        const diffDias = Math.round((dt - hoy) / 86400000);
+        const saldo = Math.max(0, (Number(t.monto) || 0) - (Number(t.anticipo) || 0));
+        if (diffDias < 0 && saldo > 0) atrasadas.push(`${t.lugar} (${t.fecha}) — pendiente ${formatoDinero(saldo)}`);
+        else if (diffDias >= 0 && diffDias <= 7) proximas.push(`${t.lugar} (${diffDias === 0 ? 'hoy' : 'en ' + diffDias + ' día(s)'})`);
+      });
+
+      let html = '';
+      if (atrasadas.length) html += `<div class="alert alert-danger"><strong>Cobros atrasados:</strong> ${atrasadas.join(' · ')}</div>`;
+      if (proximas.length) html += `<div class="alert alert-warn"><strong>Tocadas próximas (7 días):</strong> ${proximas.join(' · ')}</div>`;
+      document.getElementById('alertasBox').innerHTML = html;
+    }
+
+    function renderKPIsYReparto() {
+      const refISO = document.getElementById('fechaRef').value || hoyISO();
+      const ref = parseFechaLocal(refISO);
+      const semIni = inicioSemana(ref);
+      const semFin = new Date(semIni); semFin.setDate(semIni.getDate() + 6);
+
+      const mesData = resumenPeriodo(dt => dt.getFullYear() === ref.getFullYear() && dt.getMonth() === ref.getMonth());
+      const periodos = [
+        { titulo: 'Día', data: resumenPeriodo((_, iso) => iso === refISO) },
+        { titulo: 'Semana', data: resumenPeriodo(dt => dt >= semIni && dt <= semFin) },
+        { titulo: 'Mes', data: mesData },
+        { titulo: 'Año', data: resumenPeriodo(dt => dt.getFullYear() === ref.getFullYear()) }
+      ];
+
+      document.getElementById('kpis').innerHTML = periodos.map(p => `
+        <div class="kpi">
+          <div class="label">Balance del ${p.titulo.toLowerCase()}</div>
+          <div class="val ${p.data.neto >= 0 ? 'pos' : 'neg'}">${formatoDinero(p.data.neto)}</div>
+          <div class="meta">Ganado: ${formatoDinero(p.data.ingresos)} · Gastos/pérdidas: ${formatoDinero(p.data.gastos)}</div>
+        </div>
+      `).join('');
+
+      const integrantes = estadoApp.config.integrantes;
+      const pctFondo = estadoApp.config.pctFondo;
+      const fondo = mesData.neto > 0 ? mesData.neto * (pctFondo / 100) : 0;
+      const repartible = mesData.neto > 0 ? mesData.neto - fondo : 0;
+      const porPersona = repartible / integrantes;
+
+      document.getElementById('repartoBox').innerHTML = `
+        <div><strong>Reparto del mes (${mesData.neto >= 0 ? 'utilidad' : 'pérdida'}):</strong></div>
+        <div>Fondo grupo (${pctFondo}%): <strong>${formatoDinero(fondo)}</strong></div>
+        <div>A repartir: <strong>${formatoDinero(repartible)}</strong></div>
+        <div>Por integrante (${integrantes}): <strong class="${porPersona > 0 ? 'pos' : ''}">${formatoDinero(porPersona)}</strong></div>
+      `;
+    }
+
+    function guardarTocada(e) {
+      e.preventDefault();
+      const editId = document.getElementById('tEditId').value;
+      const obj = {
+        id: editId ? Number(editId) : Date.now(),
+        fecha: document.getElementById('tFecha').value,
+        hora: document.getElementById('tHora').value,
+        lugar: document.getElementById('tLugar').value.trim(),
+        monto: Number(document.getElementById('tMonto').value) || 0,
+        anticipo: Number(document.getElementById('tAnticipo').value) || 0,
+        gasto: Number(document.getElementById('tGasto').value) || 0,
+        estado: document.getElementById('tEstado').value
+      };
+      if (editId) {
+        estadoApp.tocadas = estadoApp.tocadas.map(x => x.id === obj.id ? obj : x);
+      } else {
+        estadoApp.tocadas.push(obj);
+      }
+      guardarEstado();
+      cancelarEdicionTocada();
+      renderTodo();
+    }
+
+    function editarTocada(id) {
+      const t = estadoApp.tocadas.find(x => x.id === id);
+      if (!t) return;
+      document.getElementById('tEditId').value = t.id;
+      document.getElementById('tFecha').value = t.fecha;
+      document.getElementById('tHora').value = t.hora || '21:00';
+      document.getElementById('tLugar').value = t.lugar;
+      document.getElementById('tMonto').value = t.monto;
+      document.getElementById('tAnticipo').value = t.anticipo;
+      document.getElementById('tGasto').value = t.gasto;
+      document.getElementById('tEstado').value = t.estado;
+      document.getElementById('tituloFormTocada').textContent = 'Editar tocada';
+      document.getElementById('btnGuardarTocada').textContent = 'Guardar cambios';
+      document.getElementById('btnCancelarTocada').style.display = 'inline-block';
+    }
+
+    function cancelarEdicionTocada() {
+      document.getElementById('formTocada').reset();
+      document.getElementById('tEditId').value = '';
+      document.getElementById('tFecha').value = hoyISO();
+      document.getElementById('tHora').value = '21:00';
+      document.getElementById('tituloFormTocada').textContent = 'Agendar tocada';
+      document.getElementById('btnGuardarTocada').textContent = 'Guardar tocada';
+      document.getElementById('btnCancelarTocada').style.display = 'none';
+    }
+
+    function pasarTocadaACaja(id) {
+      const t = estadoApp.tocadas.find(x => x.id === id);
+      if (!t) return;
+      if (t.monto > 0) {
+        estadoApp.movimientos.push({
+          id: Date.now() + 1, fecha: t.fecha, tipo: 'ingreso', categoria: 'Tocada',
+          monto: t.monto, nota: `Tocada: ${t.lugar}`
+        });
+      }
+      if (t.gasto > 0) {
+        estadoApp.movimientos.push({
+          id: Date.now() + 2, fecha: t.fecha, tipo: 'gasto', categoria: 'Gasolina / casetas',
+          monto: t.gasto, nota: `Gastos tocada: ${t.lugar}`
+        });
+      }
+      t.estado = 'Cobrada';
+      guardarEstado();
+      renderTodo();
+    }
+
+    function borrarTocada(id) {
+      estadoApp.tocadas = estadoApp.tocadas.filter(x => x.id !== id);
+      guardarEstado();
+      renderTodo();
+    }
+
+    function guardarMovimiento(e) {
+      e.preventDefault();
+      const editId = document.getElementById('mEditId').value;
+      const obj = {
+        id: editId ? Number(editId) : Date.now(),
+        fecha: document.getElementById('mFecha').value,
+        tipo: document.getElementById('mTipo').value,
+        categoria: document.getElementById('mCategoria').value,
+        monto: Number(document.getElementById('mMonto').value) || 0,
+        nota: document.getElementById('mNota').value.trim()
+      };
+      if (editId) {
+        estadoApp.movimientos = estadoApp.movimientos.map(x => x.id === obj.id ? obj : x);
+      } else {
+        estadoApp.movimientos.push(obj);
+      }
+      guardarEstado();
+      cancelarEdicionMov();
+      renderTodo();
+    }
+
+    function editarMovimiento(id) {
+      const m = estadoApp.movimientos.find(x => x.id === id);
+      if (!m) return;
+      document.getElementById('mEditId').value = m.id;
+      document.getElementById('mFecha').value = m.fecha;
+      document.getElementById('mTipo').value = m.tipo;
+      document.getElementById('mCategoria').value = m.categoria;
+      document.getElementById('mMonto').value = m.monto;
+      document.getElementById('mNota').value = m.nota || '';
+      document.getElementById('tituloFormMov').textContent = 'Editar movimiento';
+      document.getElementById('btnGuardarMov').textContent = 'Guardar cambios';
+      document.getElementById('btnCancelarMov').style.display = 'inline-block';
+    }
+
+    function cancelarEdicionMov() {
+      document.getElementById('mEditId').value = '';
+      document.getElementById('mMonto').value = '';
+      document.getElementById('mNota').value = '';
+      document.getElementById('tituloFormMov').textContent = 'Registrar ingreso, gasto o pérdida';
+      document.getElementById('btnGuardarMov').textContent = 'Agregar movimiento';
+      document.getElementById('btnCancelarMov').style.display = 'none';
+    }
+
+    function borrarMovimiento(id) {
+      estadoApp.movimientos = estadoApp.movimientos.filter(x => x.id !== id);
+      guardarEstado();
+      renderTodo();
+    }
+
+    function renderTocadas() {
+      const ordenadas = [...estadoApp.tocadas].sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')));
+      const tbody = document.getElementById('tablaTocadas');
+      if (!ordenadas.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="color:#6b7280;">Aún no hay tocadas agendadas.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = ordenadas.map(t => {
+        const saldo = Math.max(0, (Number(t.monto) || 0) - (Number(t.anticipo) || 0));
+        const badgeClass = t.estado === 'Cobrada' ? 'b-cobrada' : (t.estado === 'Cancelada' ? 'b-cancelada' : 'b-agendada');
+        return `
+          <tr>
+            <td>${t.fecha} ${t.hora || ''}</td>
+            <td><strong>${t.lugar}</strong></td>
+            <td>${formatoDinero(t.monto)}</td>
+            <td>${formatoDinero(t.anticipo)}</td>
+            <td class="${saldo > 0 && t.estado === 'Agendada' ? 'neg' : ''}"><strong>${formatoDinero(saldo)}</strong></td>
+            <td>${formatoDinero(t.gasto)}</td>
+            <td><span class="badge ${badgeClass}">${t.estado}</span></td>
+            <td style="white-space:nowrap;">
+              <button class="warn" onclick="editarTocada(${t.id})">Editar</button>
+              <button class="success" onclick="pasarTocadaACaja(${t.id})">A caja</button>
+              <button class="danger" onclick="borrarTocada(${t.id})">Borrar</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function getMovsFiltrados() {
+      const fMes = document.getElementById('fMes').value;
+      const fTipo = document.getElementById('fTipo').value;
+      const fCat = document.getElementById('fCat').value;
+      return [...estadoApp.movimientos]
+        .filter(m => (!fMes || (m.fecha || '').startsWith(fMes)) && (!fTipo || m.tipo === fTipo) && (!fCat || m.categoria === fCat))
+        .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id);
+    }
+
+    function renderMovimientos() {
+      const ordenados = getMovsFiltrados();
+      const tbody = document.getElementById('tablaMovs');
+      if (!ordenados.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="color:#6b7280;">Sin movimientos para este filtro.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = ordenados.map(m => `
+        <tr>
+          <td>${m.fecha}</td>
+          <td class="${m.tipo === 'ingreso' ? 'pos' : 'neg'}"><strong>${m.tipo === 'ingreso' ? 'Ingreso' : 'Gasto / pérdida'}</strong></td>
+          <td>${m.categoria}</td>
+          <td>${m.nota || '-'}</td>
+          <td class="${m.tipo === 'ingreso' ? 'pos' : 'neg'}"><strong>${m.tipo === 'ingreso' ? '+' : '-'}${formatoDinero(m.monto)}</strong></td>
+          <td style="white-space:nowrap;">
+            <button class="warn" onclick="editarMovimiento(${m.id})">Editar</button>
+            <button class="danger" onclick="borrarMovimiento(${m.id})">Borrar</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function exportarCSV() {
+      const rows = [['Fecha', 'Tipo', 'Categoria', 'Nota', 'Monto']];
+      getMovsFiltrados().forEach(m => {
+        const nota = '"' + String(m.nota || '').replace(/"/g, '""') + '"';
+        rows.push([m.fecha, m.tipo, m.categoria, nota, m.tipo === 'ingreso' ? m.monto : -Math.abs(m.monto)]);
+      });
+      const csv = rows.map(r => r.join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `historial-grupo-${hoyISO()}.csv`; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportarJSON() {
+      const blob = new Blob([JSON.stringify(estadoApp, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `respaldo-grupo-${hoyISO()}.json`; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importarJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          const fusionar = confirm('Aceptar = FUSIONAR con tus datos actuales (sin duplicar). Cancelar = REEMPLAZAR todo.');
+          if (fusionar) {
+            const idsT = new Set(estadoApp.tocadas.map(x => x.id));
+            const idsM = new Set(estadoApp.movimientos.map(x => x.id));
+            (data.tocadas || []).forEach(t => { if (!idsT.has(t.id)) estadoApp.tocadas.push(t); });
+            (data.movimientos || []).forEach(m => { if (!idsM.has(m.id)) estadoApp.movimientos.push(m); });
+          } else {
+            estadoApp.tocadas = Array.isArray(data.tocadas) ? data.tocadas : [];
+            estadoApp.movimientos = Array.isArray(data.movimientos) ? data.movimientos : [];
+          }
+          guardarEstado();
+          renderTodo();
+        } catch (e) { alert('Archivo de respaldo inválido.'); }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function renderTodo() {
+      renderAlertas();
+      renderKPIsYReparto();
+      renderTocadas();
+      renderMovimientos();
+    }
+
+    cargarEstado();
+    const hoy = hoyISO();
+    document.getElementById('fechaRef').value = hoy;
+    document.getElementById('tFecha').value = hoy;
+    document.getElementById('mFecha').value = hoy;
+    renderTodo();
+  </script>
+</body>
+</html>
